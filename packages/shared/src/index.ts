@@ -1,5 +1,4 @@
 export * from "./content";
-export * from "./code-block";
 export * from "./document-extensions";
 export * from "./image-alignment";
 export * from "./companion";

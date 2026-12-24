@@ -17,7 +17,6 @@ export const MemoEditorHeaderActions = ({
   moreButtonClassName,
   moreMenuClassName,
   moreMenuItems,
-  onMoreMenuOpenChange,
   onOpenExecutionCenter,
   onSearch,
   textNoteActions,
@@ -26,7 +25,6 @@ export const MemoEditorHeaderActions = ({
   moreButtonClassName?: string;
   moreMenuClassName?: string;
   moreMenuItems: ReactNode;
-  onMoreMenuOpenChange?: (open: boolean) => void;
   onOpenExecutionCenter: () => void;
   onSearch?: () => void;
   textNoteActions?: ReactNode;
@@ -46,7 +44,7 @@ export const MemoEditorHeaderActions = ({
         iconClassName="h-4 w-4"
       />
       <ExecutionCenterButton className="h-8 w-8" onClick={onOpenExecutionCenter} />
-      <DropdownMenu onOpenChange={onMoreMenuOpenChange}>
+      <DropdownMenu>
         <IconTooltip label={t("editor.more")}><DropdownMenuTrigger asChild>
           <Button
             className={moreButtonClassName}

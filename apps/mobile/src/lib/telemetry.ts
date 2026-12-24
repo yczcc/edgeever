@@ -1,13 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Constants from "expo-constants";
-import * as SecureStore from "expo-secure-store";
 import { AppState, Platform } from "react-native";
 import {
   buildInstallPingPayload,
   classifyDeploymentTarget,
   computeTelemetryFingerprint,
   createAnonymousTelemetryId,
-  isUnifiedCloudOrigin,
   isValidTelemetryId,
   normalizeTelemetryOsVersion,
   probeServerTelemetryFromHealth,
@@ -22,7 +20,6 @@ import {
 import { readMobileLastInstanceUrl } from "./preferences";
 
 const STORAGE_KEY = "edgeever.telemetry.v1";
-const MOBILE_SESSION_KEY = "edgeever.mobile.session";
 
 const ANDROID_API_TO_RELEASE: Record<number, string> = {
   36: "16",
@@ -74,7 +71,6 @@ const readState = async (storage: AsyncStorageLike): Promise<PersistedTelemetryS
       lastFingerprint: typeof parsed.lastFingerprint === "string" ? parsed.lastFingerprint : "",
       lastDeployment: typeof parsed.lastDeployment === "string" ? (parsed.lastDeployment as TelemetryDeploymentType) : undefined,
       lastServerRuntime: typeof parsed.lastServerRuntime === "string" ? (parsed.lastServerRuntime as TelemetryServerRuntimeType) : undefined,
-      lastInstanceOrigin: typeof parsed.lastInstanceOrigin === "string" ? parsed.lastInstanceOrigin : undefined,
       lastInstanceId: isValidTelemetryId(parsed.lastInstanceId) ? parsed.lastInstanceId : undefined,
       lastServerVersion: typeof parsed.lastServerVersion === "string" ? parsed.lastServerVersion : undefined,
       lastInstanceSentDay: typeof parsed.lastInstanceSentDay === "string" ? parsed.lastInstanceSentDay : undefined,
@@ -93,24 +89,9 @@ const writeState = async (storage: AsyncStorageLike, state: PersistedTelemetrySt
   }
 };
 
-const readStoredMobileSessionHints = async (): Promise<{ baseUrl: string; token: string }> => {
-  try {
-    const raw = await SecureStore.getItemAsync(MOBILE_SESSION_KEY);
-    if (!raw) return { baseUrl: "", token: "" };
-    const parsed = JSON.parse(raw) as { baseUrl?: unknown; token?: unknown };
-    return {
-      baseUrl: typeof parsed?.baseUrl === "string" ? parsed.baseUrl.trim() : "",
-      token: typeof parsed?.token === "string" ? parsed.token.trim() : "",
-    };
-  } catch {
-    return { baseUrl: "", token: "" };
-  }
-};
-
 export async function reportMobileTelemetry(options?: {
   storage?: AsyncStorageLike;
   baseUrl?: string;
-  authToken?: string;
   platformOs?: string;
   platformVersion?: string | number;
   platformConstants?: { Release?: string; Version?: number } | null;
@@ -159,13 +140,7 @@ export async function reportMobileTelemetry(options?: {
       Intl.DateTimeFormat().resolvedOptions().locale ??
       "unknown";
 
-    const storedSession =
-      options?.baseUrl !== undefined && options?.authToken !== undefined
-        ? { baseUrl: options.baseUrl, token: options.authToken }
-        : await readStoredMobileSessionHints();
-    const resolvedBaseUrl =
-      options?.baseUrl ?? (storedSession.baseUrl || (await readMobileLastInstanceUrl()));
-    const resolvedAuthToken = options?.authToken ?? storedSession.token;
+    const resolvedBaseUrl = options?.baseUrl ?? (await readMobileLastInstanceUrl());
     const target = resolvedBaseUrl
       ? classifyDeploymentTarget(resolvedBaseUrl)
       : {
@@ -173,54 +148,24 @@ export async function reportMobileTelemetry(options?: {
           inferredRuntime: existing?.lastServerRuntime ?? ("unknown" as TelemetryServerRuntimeType),
           origin: null,
         };
-    const sameOriginCache = Boolean(
-      target.origin &&
-        existing?.lastInstanceOrigin &&
-        existing.lastInstanceOrigin === target.origin,
-    );
     let serverRuntime: TelemetryServerRuntimeType = target.inferredRuntime;
     let probedInstanceId: string | null = null;
     let probedServerVersion = "unknown";
     if (
       target.origin &&
-      (target.deployment === "cloud" ||
-        target.deployment === "self_hosted" ||
-        target.deployment === "self_hosted_lan")
+      (target.deployment === "self_hosted" || target.deployment === "self_hosted_lan")
     ) {
-      const shouldProbe =
-        target.deployment !== "cloud" ||
-        !isUnifiedCloudOrigin(target.origin) ||
-        Boolean(resolvedAuthToken);
-      if (shouldProbe) {
-        const probed = await probeServerTelemetryFromHealth(target.origin, {
-          fetchImpl: options?.fetchImpl,
-          ...(target.deployment === "cloud" && resolvedAuthToken
-            ? { authToken: resolvedAuthToken }
-            : {}),
-        });
-        if (target.deployment !== "cloud") {
-          if (probed.runtime !== "unknown") {
-            serverRuntime = probed.runtime;
-          } else if (
-            serverRuntime === "unknown" &&
-            existing?.lastDeployment === target.deployment &&
-            existing.lastServerRuntime
-          ) {
-            serverRuntime = existing.lastServerRuntime;
-          }
-        }
-        probedInstanceId = probed.instanceId;
-        probedServerVersion = probed.serverVersion;
+      const probed = await probeServerTelemetryFromHealth(target.origin, {
+        fetchImpl: options?.fetchImpl,
+      });
+      if (probed.runtime !== "unknown") {
+        serverRuntime = probed.runtime;
+      } else if (serverRuntime === "unknown" && existing?.lastDeployment === target.deployment && existing.lastServerRuntime) {
+        serverRuntime = existing.lastServerRuntime;
       }
+      probedInstanceId = probed.instanceId;
+      probedServerVersion = probed.serverVersion;
     }
-
-    const resolvedInstanceId =
-      target.deployment === "local"
-        ? null
-        : probedInstanceId ??
-          (sameOriginCache || (!existing?.lastInstanceOrigin && existing?.lastDeployment === target.deployment)
-            ? (existing?.lastInstanceId ?? null)
-            : null);
 
     const payload = buildInstallPingPayload({
       installId,
@@ -232,7 +177,6 @@ export async function reportMobileTelemetry(options?: {
       locale,
       deployment: target.deployment,
       serverRuntime,
-      instanceId: resolvedInstanceId,
     });
 
     const today = utcTelemetryDay(options?.now);
@@ -242,8 +186,6 @@ export async function reportMobileTelemetry(options?: {
       installId,
       lastDeployment: payload.deployment,
       ...(serverRuntime !== "unknown" ? { lastServerRuntime: serverRuntime } : {}),
-      ...(target.origin ? { lastInstanceOrigin: target.origin } : {}),
-      ...(resolvedInstanceId ? { lastInstanceId: resolvedInstanceId } : {}),
     };
 
     let installSent = false;
@@ -261,7 +203,7 @@ export async function reportMobileTelemetry(options?: {
     const relay = await relaySelfHostedInstanceTelemetry({
       state: currentState,
       deployment: target.deployment,
-      instanceId: resolvedInstanceId,
+      instanceId: probedInstanceId,
       serverRuntime,
       serverVersion: probedServerVersion,
       todayUtc: today,

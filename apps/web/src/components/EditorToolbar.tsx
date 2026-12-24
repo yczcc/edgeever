@@ -54,12 +54,7 @@ import {
   writeEditorToolbarExpandedPreference,
   type ShortcutBinding,
 } from "@/lib/app-helpers";
-import {
-  CODE_BLOCK_LANGUAGES,
-  getCodeBlockLanguageValue,
-  getPreferredCodeBlockLanguage,
-  rememberCodeBlockLanguage,
-} from "@/lib/code-block";
+import { CODE_BLOCK_LANGUAGES, getCodeBlockLanguageValue } from "@/lib/code-block";
 import { EditorTableMenu } from "@/components/EditorTableMenu";
 import { wrapIndentedParagraphInList } from "@/lib/editor-shortcuts";
 import {
@@ -122,9 +117,7 @@ const toggleCodeBlock = (editor: Editor) => {
   const selectedText = editor.state.doc.textBetween(from, to, "\n", "\n");
 
   if (empty || !selectedText.includes("\n")) {
-    editor.chain().focus().toggleCodeBlock(
-      editor.isActive("codeBlock") ? undefined : { language: getPreferredCodeBlockLanguage() },
-    ).run();
+    editor.chain().focus().toggleCodeBlock().run();
     return;
   }
 
@@ -135,7 +128,6 @@ const toggleCodeBlock = (editor: Editor) => {
       { from, to },
       {
         type: "codeBlock",
-        attrs: { language: getPreferredCodeBlockLanguage() },
         content: selectedText ? [{ type: "text", text: selectedText }] : undefined,
       }
     )
@@ -616,10 +608,9 @@ export const EditorToolbar = ({
             <Select
               value={codeBlockLanguage}
               disabled={disabled || !codeBlockActive}
-              onValueChange={(value) => {
-                rememberCodeBlockLanguage(value);
-                run((current) => current.chain().focus().updateAttributes("codeBlock", { language: value }).run());
-              }}
+              onValueChange={(value) =>
+                run((current) => current.chain().focus().updateAttributes("codeBlock", { language: value }).run())
+              }
             >
               <SelectTrigger
                 className="h-8 w-32 shrink-0 whitespace-nowrap border-slate-200 bg-card text-xs text-slate-800 [&>span]:truncate [&>span]:whitespace-nowrap"

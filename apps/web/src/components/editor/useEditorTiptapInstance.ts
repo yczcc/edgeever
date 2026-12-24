@@ -108,7 +108,6 @@ export function useEditorTiptapInstance({
     extensions: [
       ...createEdgeEverDocumentExtensions({
         mathematics: mathematicsExtensions,
-        codeBlock: false,
         starterKit: {
           codeBlock: false,
           link: false,

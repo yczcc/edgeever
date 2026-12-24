@@ -94,7 +94,7 @@ export const diagramDocumentToX6Cells = (
       ? flowchartNodeVisual(node.shape, appearance, presentation, document.theme)
       : null;
     const architectureVisual = document.kind === "architecture"
-      ? architectureNodeVisual(node.shape, appearance, presentation, node.resourceIcon, node.color)
+      ? architectureNodeVisual(node.shape, appearance, presentation, node.resourceIcon)
       : null;
     const isRootTopic = node.shape === "topic" && !node.parentId;
     const isTerminator = node.shape === "terminator";

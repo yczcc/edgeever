@@ -68,9 +68,17 @@ enum TotpFormat {
         String(raw.filter(\.isASCIIDigit).prefix(6))
     }
 
-    /// Normalize a base32 secret into a continuous uppercase string so display and clipboard match.
-    static func normalizedSecret(_ secret: String) -> String {
-        secret.components(separatedBy: .whitespacesAndNewlines).joined().uppercased()
+    /// Group a base32 secret into 4-character blocks for manual entry.
+    static func groupedSecret(_ secret: String) -> String {
+        let clean = secret.replacingOccurrences(of: " ", with: "").uppercased()
+        var groups: [String] = []
+        var index = clean.startIndex
+        while index < clean.endIndex {
+            let end = clean.index(index, offsetBy: 4, limitedBy: clean.endIndex) ?? clean.endIndex
+            groups.append(String(clean[index ..< end]))
+            index = end
+        }
+        return groups.joined(separator: " ")
     }
 
     /// Trim user-entered recovery codes; the server ignores case and dashes.

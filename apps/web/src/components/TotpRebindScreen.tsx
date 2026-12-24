@@ -4,12 +4,10 @@ import { useTranslation } from "react-i18next";
 import type { TotpSetupResponse } from "@edgeever/shared";
 import { Button } from "@/components/ui/button";
 import {
-  isTotpSetupExpiredError,
   RecoveryCodesStep,
   StepProgress,
   TotpBindStep,
   twoFactorErrorKey,
-  useTotpSetupExpired,
 } from "@/components/two-factor/TwoFactorSteps";
 import { api } from "@/lib/api";
 
@@ -36,9 +34,6 @@ export const TotpRebindScreen = ({
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const setupTimerExpired = useTotpSetupExpired(stage === "bind" ? setup?.expiresAt : null);
-  const bindExpired = stage === "bind" && Boolean(setup) && setupTimerExpired;
-  const displayedError = error ?? (bindExpired ? t("twoFactor.errorSetupExpired") : null);
   const statusQuery = useQuery({
     queryKey: ["auth", "totp"],
     queryFn: () => api.getTotpStatus(),
@@ -70,11 +65,6 @@ export const TotpRebindScreen = ({
     setBusy(true);
     setError(null);
     try {
-      if (bindExpired) {
-        setCode("");
-        await startSetup();
-        return;
-      }
       if (stage === "bind") {
         if (code.length !== 6 || !setup) return;
         const verified = await api.verifyTotpSetup({ setupId: setup.setupId, code });
@@ -86,7 +76,7 @@ export const TotpRebindScreen = ({
         await onComplete(result.sessionToken);
       }
     } catch (failure) {
-      if (isTotpSetupExpiredError(failure)) {
+      if (failure && typeof failure === "object" && "code" in failure && failure.code === "totp_setup_expired") {
         setStage("bind");
         setCode("");
         setBatchId(null);
@@ -118,14 +108,14 @@ export const TotpRebindScreen = ({
               steps={[t("twoFactor.stepBindNew"), t("twoFactor.stepNewCodes")]}
               current={stage === "bind" ? 0 : 1}
             />
-            {displayedError ? (
+            {error ? (
               <p role="alert" className="rounded-lg border border-rose-100 bg-rose-50/80 px-3 py-2 text-xs font-medium text-rose-800">
-                {displayedError}
+                {error}
               </p>
             ) : null}
             {stage === "bind" && setup ? (
               <>
-                <TotpBindStep setup={setup} code={code} onCodeChange={setCode} expired={bindExpired} />
+                <TotpBindStep setup={setup} code={code} onCodeChange={setCode} />
                 <p className="text-xs text-slate-500">{t("twoFactor.deleteOldEntry")}</p>
               </>
             ) : null}
@@ -139,11 +129,9 @@ export const TotpRebindScreen = ({
               <Button
                 type="submit"
                 variant="solid"
-                disabled={busy || !setup || (!bindExpired && (stage === "bind" ? code.length !== 6 : !saved))}
+                disabled={busy || !setup || (stage === "bind" ? code.length !== 6 : !saved)}
               >
-                {bindExpired
-                  ? t("twoFactor.restartSetup")
-                  : stage === "bind" ? t("twoFactor.verifyAndContinue") : t("twoFactor.rebindFinish")}
+                {stage === "bind" ? t("twoFactor.verifyAndContinue") : t("twoFactor.rebindFinish")}
               </Button>
             </div>
           </form>

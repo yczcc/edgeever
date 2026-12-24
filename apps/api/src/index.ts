@@ -85,7 +85,6 @@ import { registerTagRoutes } from "./tag-routes";
 import { registerTemplateRoutes } from "./template-routes";
 import { registerAuthRoutes } from "./auth-routes";
 import { registerApiTokenRoutes } from "./api-token-routes";
-import { registerMcpOAuthRoutes } from "./mcp-oauth-routes";
 import { registerObjectStorageRoutes } from "./object-storage-routes";
 import { registerAiRoutes } from "./ai-routes";
 import { registerPluginCapabilityRoutes } from "./plugin-capability-routes";
@@ -178,10 +177,6 @@ const applyApiCors = (allowHeaders: string[], allowMethods: string[], exposeHead
     credentials: true,
   });
   return async (c: AppContext, next: () => Promise<void>) => {
-    if (c.req.path === "/api/v1/oauth/token" || c.req.path === "/api/v1/oauth/revoke") {
-      await next();
-      return;
-    }
     if (c.req.method === "OPTIONS") {
       return preflight(c, next);
     }
@@ -377,11 +372,7 @@ app.use("/api/v1/*", async (c, next) => {
 });
 
 app.use("/api/v1/*", async (c, next) => {
-  if (
-    c.req.path.startsWith("/api/v1/auth/")
-    || c.req.path === "/api/v1/oauth/token"
-    || c.req.path === "/api/v1/oauth/revoke"
-  ) {
+  if (c.req.path.startsWith("/api/v1/auth/")) {
     await next();
     return;
   }
@@ -444,9 +435,6 @@ registerAiPromptRoutes(app, {
 });
 
 registerApiTokenRoutes(app, {
-  sha256: (...args) => sha256(...args),
-});
-registerMcpOAuthRoutes(app, {
   sha256: (...args) => sha256(...args),
 });
 registerNotebookRoutes(app, async (env) => {

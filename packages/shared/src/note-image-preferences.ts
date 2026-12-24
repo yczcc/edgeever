@@ -1,8 +1,6 @@
 import { FONT_IDS } from "./font-catalog";
 import {
-  DEFAULT_NOTE_IMAGE_THEME,
-  NOTE_IMAGE_TEMPLATE_TIERS,
-  resolveStoredTheme,
+  NOTE_IMAGE_THEME_OPTIONS,
   type NoteImageActiveTheme,
   type NoteImageFontStyle,
   type NoteImageFontSize,
@@ -43,6 +41,7 @@ export const updateNoteImagePreference = <K extends keyof NoteImagePreferences>(
 });
 
 const choices = {
+  theme: NOTE_IMAGE_THEME_OPTIONS,
   fontStyle: ["auto", "kai", "serif", "sans", "mono", ...FONT_IDS],
   fontSize: ["sm", "md", "lg"],
   cardWidth: ["compact", "standard", "wide"],
@@ -52,16 +51,11 @@ const choices = {
 export const resolveNoteImagePreferences = (
   stored: unknown,
   fallback: NoteImagePreferences = DEFAULT_NOTE_IMAGE_PREFERENCES,
-  options: { allowPro?: boolean } = {},
 ): NoteImagePreferences => {
   const preferences = { ...fallback };
-  if (options.allowPro === false && NOTE_IMAGE_TEMPLATE_TIERS[preferences.theme] === "pro") {
-    preferences.theme = DEFAULT_NOTE_IMAGE_THEME;
-  }
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return preferences;
   const values = stored as Record<string, unknown>;
-  const resolvedTheme = resolveStoredTheme(values.theme, options);
-  if (resolvedTheme) preferences.theme = resolvedTheme;
+  if (values.theme === "gradient") preferences.theme = "glass";
   for (const key of Object.keys(choices) as Array<keyof typeof choices>) {
     const value = values[key];
     if (typeof value === "string" && (choices[key] as readonly string[]).includes(value)) {

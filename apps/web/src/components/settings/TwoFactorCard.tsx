@@ -15,14 +15,12 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
-  isTotpSetupExpiredError,
   RecoveryCodeField,
   RecoveryCodesStep,
   StepProgress,
   TotpBindStep,
   TotpCodeField,
   twoFactorErrorKey,
-  useTotpSetupExpired,
 } from "@/components/two-factor/TwoFactorSteps";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -116,27 +114,6 @@ const TwoFactorFlowDialog = ({
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [setupExpiredError, setSetupExpiredError] = useState(false);
-
-  const setupTimerExpired = useTotpSetupExpired(stage === "bind" ? setup?.expiresAt : null);
-  const bindExpired = stage === "bind" && Boolean(setup) && (setupTimerExpired || setupExpiredError);
-  const needsRestart = bindExpired || (stage === "codes" && setupExpiredError);
-  const displayedError = error ?? (bindExpired ? t("twoFactor.errorSetupExpired") : null);
-
-  const restartFlow = () => {
-    setStage("identity");
-    setPassword("");
-    setCode("");
-    setRecoveryCode("");
-    setUseRecovery(false);
-    setSetup(null);
-    setBindCode("");
-    setCodes([]);
-    setBatchId(null);
-    setSaved(false);
-    setSetupExpiredError(false);
-    setError(null);
-  };
 
   const needsCode = mode !== "enable";
   const title = {
@@ -168,9 +145,6 @@ const TwoFactorFlowDialog = ({
     try {
       await action();
     } catch (failure) {
-      if (isTotpSetupExpiredError(failure)) {
-        setSetupExpiredError(true);
-      }
       setError(t(twoFactorErrorKey(failure)));
     } finally {
       setBusy(false);
@@ -182,14 +156,9 @@ const TwoFactorFlowDialog = ({
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (busy) return;
-    if (needsRestart) {
-      restartFlow();
-      return;
-    }
     if (stage === "identity") {
       if (!identityReady) return;
       void run(async () => {
-        setSetupExpiredError(false);
         if (mode === "disable") {
           await api.disableTotp(reauth());
           onDone(t("twoFactor.disabledToast"));
@@ -229,16 +198,14 @@ const TwoFactorFlowDialog = ({
     });
   };
 
-  const submitLabel = needsRestart
-    ? t("twoFactor.restartSetup")
-    : stage === "identity"
-      ? (mode === "disable" ? t("twoFactor.disable") : t("twoFactor.continue"))
-      : stage === "bind"
-        ? t("twoFactor.verifyAndContinue")
-        : mode === "regenerate"
-          ? t("twoFactor.replaceConfirm")
-          : mode === "rebind" ? t("twoFactor.rebindConfirm") : t("twoFactor.enableConfirm");
-  const submitDisabled = busy || (!needsRestart && (stage === "identity" ? !identityReady : stage === "bind" ? bindCode.length !== 6 : !saved));
+  const submitLabel = stage === "identity"
+    ? (mode === "disable" ? t("twoFactor.disable") : t("twoFactor.continue"))
+    : stage === "bind"
+      ? t("twoFactor.verifyAndContinue")
+      : mode === "regenerate"
+        ? t("twoFactor.replaceConfirm")
+        : mode === "rebind" ? t("twoFactor.rebindConfirm") : t("twoFactor.enableConfirm");
+  const submitDisabled = busy || (stage === "identity" ? !identityReady : stage === "bind" ? bindCode.length !== 6 : !saved);
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
@@ -249,9 +216,9 @@ const TwoFactorFlowDialog = ({
             <DialogDescription className="text-xs leading-5">{description}</DialogDescription>
           </DialogHeader>
           {mode !== "disable" ? <StepProgress steps={steps} current={stageIndex} /> : null}
-          {displayedError ? (
+          {error ? (
             <p role="alert" className="rounded-lg border border-rose-100 bg-rose-50/80 px-3 py-2 text-xs font-medium text-rose-800">
-              {displayedError}
+              {error}
             </p>
           ) : null}
           {stage === "identity" ? (
@@ -267,9 +234,7 @@ const TwoFactorFlowDialog = ({
               onUseRecoveryChange={setUseRecovery}
             />
           ) : null}
-          {stage === "bind" && setup ? (
-            <TotpBindStep setup={setup} code={bindCode} onCodeChange={setBindCode} expired={bindExpired} />
-          ) : null}
+          {stage === "bind" && setup ? <TotpBindStep setup={setup} code={bindCode} onCodeChange={setBindCode} /> : null}
           {stage === "codes" ? (
             <>
               <RecoveryCodesStep codes={codes} saved={saved} onSavedChange={setSaved} />
@@ -338,7 +303,7 @@ export const TwoFactorCard = ({ authRequired }: { authRequired: boolean }) => {
               <span
                 className={cn(
                   "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                  enabled ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-600",
+                  enabled ? "border border-emerald-200 bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-900",
                 )}
               >
                 {enabled ? t("twoFactor.statusOn") : t("twoFactor.statusOff")}
@@ -375,7 +340,7 @@ export const TwoFactorCard = ({ authRequired }: { authRequired: boolean }) => {
               </Button>
             </div>
           ) : null}
-          {notice ? <p role="status" className="text-xs font-medium text-slate-700">{notice}</p> : null}
+          {notice ? <p role="status" className="text-xs font-medium text-emerald-700">{notice}</p> : null}
         </CardContent>
       ) : null}
       {mode ? <TwoFactorFlowDialog mode={mode} onClose={() => setMode(null)} onDone={finish} /> : null}

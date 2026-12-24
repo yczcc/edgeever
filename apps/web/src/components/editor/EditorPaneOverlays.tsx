@@ -100,6 +100,7 @@ export type EditorPaneOverlaysProps = {
   onConnectorPushOpenChange: (open: boolean) => void;
   onConnectorMemoUpdated: () => void;
   imageShareSource: ShareNoteImageDialogSource | null;
+  imageShareOpen: boolean;
   onImageShareOpenChange: (open: boolean) => void;
 };
 
@@ -156,6 +157,7 @@ export const EditorPaneOverlays = ({
   onConnectorPushOpenChange,
   onConnectorMemoUpdated,
   imageShareSource,
+  imageShareOpen,
   onImageShareOpenChange,
 }: EditorPaneOverlaysProps) => {
   const { t } = useTranslation();
@@ -356,7 +358,7 @@ export const EditorPaneOverlays = ({
       {imageShareSource && (
         <Suspense fallback={<DeferredToolLoading />}>
           <ShareNoteImageDialog
-            open
+            open={imageShareOpen}
             source={imageShareSource}
             onOpenChange={onImageShareOpenChange}
           />

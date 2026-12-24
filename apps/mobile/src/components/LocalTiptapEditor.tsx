@@ -208,7 +208,6 @@ function LocalTiptapEditorImpl(props: LocalTiptapEditorProps) {
       ...createEdgeEverDocumentExtensions({
         mathematics: createEdgeEverMathematics(),
         starterKit: { codeBlock: false, link: false },
-        codeBlock: false,
         image: protectedImageExtension,
         gallery: ImageGallery.extend({
           addNodeView() { return createNativeImageGalleryView(() => props.locale); },
